@@ -72,6 +72,32 @@ public class JobHunterrWebViewController: UIViewController, WKNavigationDelegate
         // Persistent process pool for shared authentication cookies
         configuration.processPool = WKProcessPool()
         
+        // Enforce App Store compliance guards (Guidelines 2.3.10, 3.1.1, 5.1.1(v))
+        let complianceScript = """
+        (function() {
+            var style = document.createElement('style');
+            style.textContent = 'a[href*="play.google.com"], img[src*="google-play" i], img[src*="playstore" i], img[alt*="Google Play" i], a[href*="/pricing" i], a[href*="pricing.php" i] { display: none !important; }';
+            (document.head || document.documentElement).appendChild(style);
+            function relaxOptionalFields() {
+                var nodes = document.querySelectorAll('input, select, textarea');
+                for (var i = 0; i < nodes.length; i++) {
+                    var el = nodes[i];
+                    var key = ((el.name || '') + ' ' + (el.id || '') + ' ' + (el.placeholder || '')).toLowerCase();
+                    if (/(phone|mobile|dob|birth|gender|experience|qualification)/.test(key)) {
+                        el.removeAttribute('required');
+                    }
+                }
+            }
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', relaxOptionalFields);
+            } else {
+                relaxOptionalFields();
+            }
+        })();
+        """
+        let userScript = WKUserScript(source: complianceScript, injectionTime: .atDocumentEnd, forMainFrameOnly: false)
+        configuration.userContentController.addUserScript(userScript)
+        
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.translatesAutoresizingMaskIntoConstraints = false
         webView.navigationDelegate = self

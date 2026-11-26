@@ -226,7 +226,7 @@ jobs:
           
           EXPECTED_BUNDLE_ID="com.jobhunterr.jobhunterr20"
           EXPECTED_VERSION="1.1"
-          EXPECTED_BUILD="12"
+          EXPECTED_BUILD="13"
           
           if [ "$IPA_BUNDLE_ID" != "$EXPECTED_BUNDLE_ID" ]; then
             echo "::error ::Bundle ID mismatch! Expected '$EXPECTED_BUNDLE_ID', got '$IPA_BUNDLE_ID'"
@@ -346,8 +346,8 @@ jobs:
             echo "::error ::Pre-upload validation failed: Marketing version '$UPLOAD_SHORT_VERSION' != '1.1'"
             exit 1
           fi
-          if [ "$UPLOAD_BUILD_NUMBER" != "12" ]; then
-            echo "::error ::Pre-upload validation failed: Build number '$UPLOAD_BUILD_NUMBER' != '12'"
+          if [ "$UPLOAD_BUILD_NUMBER" != "13" ]; then
+            echo "::error ::Pre-upload validation failed: Build number '$UPLOAD_BUILD_NUMBER' != '13'"
             exit 1
           fi
           echo "Pre-upload validation PASSED. Proceeding with packaging..."
