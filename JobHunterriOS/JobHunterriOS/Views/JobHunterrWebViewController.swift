@@ -76,9 +76,25 @@ public class JobHunterrWebViewController: UIViewController, WKNavigationDelegate
         let complianceScript = """
         (function() {
             var style = document.createElement('style');
-            style.textContent = 'a[href*="play.google.com"], img[src*="google-play" i], img[src*="playstore" i], img[alt*="Google Play" i], a[href*="/pricing" i], a[href*="pricing.php" i] { display: none !important; }';
+            style.textContent = [
+                'a[href*="play.google.com"]',
+                'img[src*="google-play" i]',
+                'img[src*="playstore" i]',
+                'img[alt*="Google Play" i]',
+                'a[href*="/pricing" i]',
+                'a[href*="pricing.php" i]',
+                'a[href*="employer_register" i]',
+                'a[href*="employer-register" i]',
+                'a[href*="employer_signup" i]',
+                'a[href*="employer-signup" i]',
+                'a[href*="company_register" i]',
+                'a[href*="company-register" i]',
+                'a[href*="recruiter_register" i]',
+                'a[href*="recruiter-register" i]'
+            ].join(', ') + ' { display: none !important; }';
             (document.head || document.documentElement).appendChild(style);
-            function relaxOptionalFields() {
+
+            function applyComplianceGuards() {
                 var nodes = document.querySelectorAll('input, select, textarea');
                 for (var i = 0; i < nodes.length; i++) {
                     var el = nodes[i];
@@ -87,11 +103,69 @@ public class JobHunterrWebViewController: UIViewController, WKNavigationDelegate
                         el.removeAttribute('required');
                     }
                 }
+
+                var links = document.querySelectorAll('a, button');
+                for (var j = 0; j < links.length; j++) {
+                    var link = links[j];
+                    var href = (link.getAttribute('href') || '').toLowerCase();
+                    var text = (link.textContent || '').replace(/\\s+/g, ' ').trim().toLowerCase();
+                    var isBizHref = /(employer|company|recruiter|organization|business)/.test(href) && /(register|signup|sign-up|sign_up)/.test(href);
+                    var isBizText = /^(employer|company|recruiter|business)\\s*(register|registration|sign\\s*up)$/.test(text);
+                    if (isBizHref || isBizText) {
+                        link.style.setProperty('display', 'none', 'important');
+                    }
+                }
+
+                var headings = document.querySelectorAll('h1, h2, h3, h4');
+                var headingText = '';
+                for (var h = 0; h < headings.length; h++) {
+                    headingText += ' ' + (headings[h].textContent || '').replace(/\\s+/g, ' ').trim().toLowerCase();
+                }
+                var urlText = window.location.href.toLowerCase();
+                var isEmployerLogin = headingText.indexOf('employer login') !== -1 || (urlText.indexOf('employer') !== -1 && urlText.indexOf('login') !== -1);
+                if (isEmployerLogin) {
+                    var candidates = document.querySelectorAll('p, div, span, li');
+                    for (var k = 0; k < candidates.length; k++) {
+                        var box = candidates[k];
+                        if (box.querySelector('input, form')) continue;
+                        var boxText = (box.textContent || '').replace(/\\s+/g, ' ').trim().toLowerCase();
+                        if (boxText.indexOf("don't have an account") !== -1 || boxText.indexOf('dont have an account') !== -1 || (boxText.length < 60 && /(sign\\s*up|register\\s*now|create\\s*account)/.test(boxText) && box.querySelector('a'))) {
+                            box.style.setProperty('display', 'none', 'important');
+                        }
+                    }
+                }
+
+                var isEmployerRegUrl = /(employer|company|recruiter|organization|business)/.test(urlText) && /(register|signup|sign-up|sign_up)/.test(urlText);
+                var isEmployerRegHeading = headingText.indexOf('employer register') !== -1 || headingText.indexOf('company register') !== -1;
+                var forms = document.querySelectorAll('form');
+                for (var f = 0; f < forms.length; f++) {
+                    var form = forms[f];
+                    var ft = (form.innerText || '').toLowerCase();
+                    if (isEmployerRegUrl || isEmployerRegHeading || ft.indexOf('subscription plan') !== -1 || (ft.indexOf('company name') !== -1 && ft.indexOf('company logo') !== -1)) {
+                        form.style.setProperty('display', 'none', 'important');
+                        if (form.parentNode && !form.parentNode.querySelector('.jh-ios-notice')) {
+                            var msg = document.createElement('div');
+                            msg.className = 'jh-ios-notice';
+                            msg.style.cssText = 'padding:20px;margin:20px auto;max-width:420px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;text-align:center;font-family:-apple-system,sans-serif;color:#1e293b;font-size:15px;line-height:1.5;';
+                            msg.textContent = 'Employer accounts are provisioned by your organization administrator. Existing employers can sign in using Employer Login.';
+                            form.parentNode.insertBefore(msg, form);
+                        }
+                    }
+                }
             }
+
             if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', relaxOptionalFields);
+                document.addEventListener('DOMContentLoaded', applyComplianceGuards);
             } else {
-                relaxOptionalFields();
+                applyComplianceGuards();
+            }
+            if (typeof MutationObserver !== 'undefined' && document.documentElement) {
+                var timer = null;
+                var observer = new MutationObserver(function() {
+                    if (timer) clearTimeout(timer);
+                    timer = setTimeout(applyComplianceGuards, 50);
+                });
+                observer.observe(document.documentElement, { childList: true, subtree: true });
             }
         })();
         """
@@ -194,6 +268,17 @@ public class JobHunterrWebViewController: UIViewController, WKNavigationDelegate
         
         // 2. Allowed domain or safe web engine schemes: keep inside WKWebView
         if AppConfiguration.isInternal(url: url) {
+            if AppConfiguration.isBlockedForAppStoreReview(url: url) {
+                let alert = UIAlertController(
+                    title: AppConfiguration.appName,
+                    message: "Employer accounts are provisioned by your organization administrator. Existing employers can sign in using Employer Login.",
+                    preferredStyle: .alert
+                )
+                alert.addAction(UIAlertAction(title: "OK", style: .default))
+                present(alert, animated: true)
+                decisionHandler(.cancel)
+                return
+            }
             decisionHandler(.allow)
             return
         }
