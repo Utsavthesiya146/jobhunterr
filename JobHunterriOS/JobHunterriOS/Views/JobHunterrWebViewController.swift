@@ -152,6 +152,141 @@ public class JobHunterrWebViewController: UIViewController, WKNavigationDelegate
                         }
                     }
                 }
+
+                ensureAccountDeleteMenuLink();
+                scrollToDeleteSectionIfRequested();
+            }
+
+            function findDeleteAccountTarget() {
+                var btns = document.querySelectorAll('button, a');
+                for (var i = 0; i < btns.length; i++) {
+                    if (btns[i].classList && btns[i].classList.contains('jh-ios-delete-account-link')) continue;
+                    var bt = (btns[i].textContent || '').replace(/\\s+/g, ' ').trim().toLowerCase();
+                    if (bt.indexOf('request deletion code') !== -1 || bt === 'delete account') {
+                        return btns[i].closest('section, article, form, div[class*="card"], div[class*="box"], div') || btns[i];
+                    }
+                }
+                var heads = document.querySelectorAll('h1, h2, h3, h4, h5, strong');
+                for (var j = 0; j < heads.length; j++) {
+                    var ht = (heads[j].textContent || '').replace(/\\s+/g, ' ').trim().toLowerCase();
+                    if (ht === 'delete account') {
+                        return heads[j].closest('section, article, div') || heads[j];
+                    }
+                }
+                return null;
+            }
+
+            function scrollToDeleteSectionIfRequested() {
+                var shouldScroll = false;
+                try {
+                    shouldScroll = window.location.hash === '#jh-delete-account' || sessionStorage.getItem('jh_scroll_delete') === '1';
+                } catch (e) {
+                    shouldScroll = window.location.hash === '#jh-delete-account';
+                }
+                if (!shouldScroll) return;
+                var target = findDeleteAccountTarget();
+                if (!target) return;
+                try { sessionStorage.removeItem('jh_scroll_delete'); } catch (e) {}
+                setTimeout(function() {
+                    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    var prevOutline = target.style.outline;
+                    target.style.outline = '2px solid #ef4444';
+                    setTimeout(function() { target.style.outline = prevOutline; }, 2200);
+                }, 150);
+            }
+
+            function closeSidebarDrawerIfOpen(refEl) {
+                var container = refEl ? (refEl.closest('aside, nav, [class*="sidebar" i], [class*="drawer" i]') || document) : document;
+                var closeBtns = container.querySelectorAll('button, a, span');
+                for (var i = 0; i < closeBtns.length; i++) {
+                    var b = closeBtns[i];
+                    var txt = (b.textContent || '').trim();
+                    var aria = (b.getAttribute('aria-label') || '').toLowerCase();
+                    if (txt === '×' || txt === '✕' || aria.indexOf('close') !== -1) {
+                        b.click();
+                        return;
+                    }
+                }
+            }
+
+            function replaceLabelText(el, newLabel) {
+                var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
+                var lastTextNode = null;
+                var node;
+                while ((node = walker.nextNode())) {
+                    if (node.nodeValue && node.nodeValue.trim().length > 0) {
+                        lastTextNode = node;
+                    }
+                }
+                if (lastTextNode) {
+                    var lead = /^\\s*/.exec(lastTextNode.nodeValue)[0];
+                    lastTextNode.nodeValue = lead + newLabel;
+                } else {
+                    el.textContent = newLabel;
+                }
+                var svg = el.querySelector('svg');
+                if (svg) {
+                    svg.setAttribute('viewBox', '0 0 24 24');
+                    svg.innerHTML = '<path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14M10 11v6M14 11v6"/>';
+                }
+            }
+
+            function ensureAccountDeleteMenuLink() {
+                var allLinks = document.querySelectorAll('a, button');
+                var targets = [];
+                for (var i = 0; i < allLinks.length; i++) {
+                    var el = allLinks[i];
+                    if (el.classList && el.classList.contains('jh-ios-delete-account-link')) continue;
+                    var txt = (el.textContent || '').replace(/\\s+/g, ' ').trim().toLowerCase();
+                    if (txt === 'delete account') return;
+                    if (txt === 'logout' || txt === 'log out') {
+                        targets.push(el);
+                    }
+                }
+                if (targets.length === 0) return;
+
+                for (var t = 0; t < targets.length; t++) {
+                    var logoutLink = targets[t];
+                    if (logoutLink.getAttribute('data-jh-delete-added') === '1') continue;
+                    logoutLink.setAttribute('data-jh-delete-added', '1');
+
+                    var parentItem = logoutLink.parentElement;
+                    var isListItem = parentItem && parentItem.tagName && parentItem.tagName.toLowerCase() === 'li';
+                    var clonedWrapper = isListItem ? parentItem.cloneNode(true) : logoutLink.cloneNode(true);
+                    var clonedLink = isListItem ? (clonedWrapper.querySelector('a, button') || clonedWrapper) : clonedWrapper;
+
+                    clonedLink.classList.add('jh-ios-delete-account-link');
+                    clonedLink.removeAttribute('data-jh-delete-added');
+                    if (clonedLink.tagName && clonedLink.tagName.toLowerCase() === 'a') {
+                        clonedLink.setAttribute('href', '/user/Dashboard#jh-delete-account');
+                    }
+                    clonedLink.style.setProperty('color', '#fca5a5', 'important');
+                    replaceLabelText(clonedLink, 'Delete Account');
+
+                    clonedLink.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        closeSidebarDrawerIfOpen(this);
+                        var target = findDeleteAccountTarget();
+                        if (target) {
+                            setTimeout(function() {
+                                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                var prevOutline = target.style.outline;
+                                target.style.outline = '2px solid #ef4444';
+                                setTimeout(function() { target.style.outline = prevOutline; }, 2200);
+                            }, 150);
+                        } else {
+                            try { sessionStorage.setItem('jh_scroll_delete', '1'); } catch (err) {}
+                            window.location.href = 'https://jobhunterr.com/user/Dashboard#jh-delete-account';
+                        }
+                    });
+
+                    if (isListItem && parentItem.parentNode) {
+                        parentItem.parentNode.insertBefore(clonedWrapper, parentItem);
+                    } else if (logoutLink.parentNode) {
+                        logoutLink.parentNode.insertBefore(clonedLink, logoutLink);
+                    }
+                }
             }
 
             if (document.readyState === 'loading') {

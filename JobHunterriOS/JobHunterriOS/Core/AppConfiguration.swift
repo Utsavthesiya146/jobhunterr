@@ -18,7 +18,7 @@ public struct AppConfiguration {
     /// Application display metadata
     public static let appName = "Jobhunterr"
     public static let appVersion = "1.1"
-    public static let buildNumber = "15"
+    public static let buildNumber = "16"
     public static let bundleId = "com.jobhunterr.jobhunterr20"
     
     /// Custom User-Agent suffix to identify the native iOS client if needed by the backend
