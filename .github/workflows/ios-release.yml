@@ -8,6 +8,15 @@ on:
         required: true
         type: boolean
         default: false
+      runner_os:
+        description: 'macOS Runner Pool (use macos-15-intel if arm64 is congested)'
+        required: true
+        type: choice
+        default: 'macos-15-intel'
+        options:
+          - macos-15-intel
+          - macos-26
+          - macos-15
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -16,7 +25,7 @@ concurrency:
 jobs:
   build-signed-ipa:
     name: Build Signed Release IPA
-    runs-on: macos-15
+    runs-on: ${{ github.event.inputs.runner_os || 'macos-15-intel' }}
     timeout-minutes: 40
 
     steps:
